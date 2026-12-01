@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:ZakFit}/zakfit-api",
+            "name": "Debug ZakfitApi (zakfit-api)",
+            "target": "ZakfitApi",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug ZakfitApi (zakfit-api)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:ZakFit}/zakfit-api",
+            "name": "Release ZakfitApi (zakfit-api)",
+            "target": "ZakfitApi",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release ZakfitApi (zakfit-api)"
+        }
+    ]
+}
