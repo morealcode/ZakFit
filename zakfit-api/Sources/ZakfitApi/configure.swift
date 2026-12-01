@@ -42,6 +42,10 @@ func configure(_ app: Application) async throws {
 
     app.passwords.use(.bcrypt)
 
+    // Scripts
+    app.asyncCommands.use(SeedAlimentsCommand(), as: "seed-aliments")
+    app.asyncCommands.use(ClearAlimentsCommand(), as: "clear-aliments")
+
     // register routes
     try routes(app)
 }
