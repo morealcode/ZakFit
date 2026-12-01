@@ -1,6 +1,8 @@
+import Foundation
 import NIOSSL
 import Fluent
 import FluentMySQLDriver
+import JWT
 import Vapor
 
 /// configures your application
@@ -23,6 +25,22 @@ func configure(_ app: Application) async throws {
     app.migrations.add(CreateActivite())
     app.migrations.add(CreateObjectif())
     app.migrations.add(CreateLigneRepas())
+
+    // JWT
+    guard let jwtSecret = Environment.get("JWT_SECRET"),
+      jwtSecret.utf8.count >= 32 else {
+        throw Abort(
+            .internalServerError,
+            reason: "JWT_SECRET doit être défini et contenir au moins 32 caractères."
+        )
+    }
+
+    await app.jwt.keys.add(
+        hmac: HMACKey(from: jwtSecret),
+        digestAlgorithm: .sha256
+    )
+
+    app.passwords.use(.bcrypt)
 
     // register routes
     try routes(app)
