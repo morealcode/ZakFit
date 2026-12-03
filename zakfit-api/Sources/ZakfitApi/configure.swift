@@ -45,7 +45,8 @@ func configure(_ app: Application) async throws {
     // Scripts
     app.asyncCommands.use(SeedAlimentsCommand(), as: "seed-aliments")
     app.asyncCommands.use(ClearAlimentsCommand(), as: "clear-aliments")
-
+    app.asyncCommands.use(SeedDemoDataCommand(), as: "seed-demo-data")
+    app.asyncCommands.use(ClearDemoDataCommand(), as: "clear-demo-data")
     // register routes
     try routes(app)
 }
