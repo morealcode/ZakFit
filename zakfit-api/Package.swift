@@ -35,6 +35,7 @@ let package = Package(
             dependencies: [
                 .target(name: "ZakfitApi"),
                 .product(name: "VaporTesting", package: "vapor"),
+                .product(name: "Fluent", package: "fluent"),
             ],
             swiftSettings: swiftSettings
         )

@@ -10,12 +10,20 @@ func configure(_ app: Application) async throws {
     // serve files from /Public folder
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory))
 
+    let databaseName: String
+
+    if app.environment == .testing {
+        databaseName = Environment.get("TEST_DATABASE_NAME") ?? "zakfit_test"
+    } else {
+        databaseName = Environment.get("DATABASE_NAME") ?? "zakfit"
+    }
+
     app.databases.use(DatabaseConfigurationFactory.mysql(
         hostname: Environment.get("DATABASE_HOST") ?? "localhost",
         port: Environment.get("DATABASE_PORT").flatMap(Int.init(_:)) ?? MySQLConfiguration.ianaPortNumber,
         username: Environment.get("DATABASE_USERNAME") ?? "root",
         password: Environment.get("DATABASE_PASSWORD") ?? "",
-        database: Environment.get("DATABASE_NAME") ?? "zakfit"
+        database: databaseName
     ), as: .mysql)
 
     // migrations
@@ -27,8 +35,14 @@ func configure(_ app: Application) async throws {
     app.migrations.add(CreateLigneRepas())
 
     // JWT
-    guard let jwtSecret = Environment.get("JWT_SECRET"),
-      jwtSecret.utf8.count >= 32 else {
+    let jwtSecret: String
+
+    if app.environment == .testing {
+        jwtSecret = "zakfit-test-secret-key-minimum-32-chars"
+    } else if let secret = Environment.get("JWT_SECRET"),
+            secret.utf8.count >= 32 {
+        jwtSecret = secret
+    } else {
         throw Abort(
             .internalServerError,
             reason: "JWT_SECRET doit être défini et contenir au moins 32 caractères."
