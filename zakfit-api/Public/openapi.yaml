@@ -1,0 +1,981 @@
+openapi: "3.0.3"
+info:
+  title: ZakFit API
+  version: 1.0.0
+  description: |
+    API de gestion du profil, des objectifs, des repas, des aliments et des activités.
+
+    Les dates de repas et d'activités utilisent ISO-8601.
+    Les paramètres `date` utilisent le format YYYY-MM-DD.
+servers:
+  - url: http://localhost:8080
+    description: Serveur local Vapor
+
+tags:
+  - name: Diagnostic
+  - name: Authentification
+  - name: Profil
+  - name: Objectifs
+  - name: Aliments
+  - name: Repas
+  - name: Activités
+  - name: Tableau de bord
+
+paths:
+  /:
+    get:
+      tags: [Diagnostic]
+      summary: Vérifier que l’API répond
+      security: []
+      responses:
+        "200":
+          description: L’API répond
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: It works!
+
+  /hello:
+    get:
+      tags: [Diagnostic]
+      summary: Route de démonstration
+      security: []
+      responses:
+        "200":
+          description: Réponse de démonstration
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Hello, world!
+
+  /api/auth/register:
+    post:
+      tags: [Authentification]
+      summary: Créer un compte
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InscriptionRequest"
+            example:
+              nom: Dupont
+              prenom: Camille
+              email: camille@example.com
+              motDePasse: MotDePasse123
+      responses:
+        "200":
+          description: Compte créé et jeton renvoyé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/auth/login:
+    post:
+      tags: [Authentification]
+      summary: Se connecter
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnexionRequest"
+            example:
+              email: camille@example.com
+              motDePasse: MotDePasse123
+      responses:
+        "200":
+          description: Connexion réussie et jeton renvoyé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/auth/me:
+    get:
+      tags: [Authentification]
+      summary: Récupérer l’utilisateur connecté
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Utilisateur connecté
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UtilisateurPublic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/profile:
+    get:
+      tags: [Profil]
+      summary: Consulter son profil
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profil de l’utilisateur connecté
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profil"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    patch:
+      tags: [Profil]
+      summary: Modifier son profil
+      description: |
+        Tous les champs sont facultatifs. Pour modifier le mot de passe,
+        les trois champs motDePasseActuel, nouveauMotDePasse et
+        confirmationMotDePasse sont requis ensemble.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModifierProfilRequest"
+            example:
+              prenom: Camille
+              poidsKg: 68.5
+      responses:
+        "200":
+          description: Profil modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profil"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+    delete:
+      tags: [Profil]
+      summary: Supprimer son compte
+      description: La suppression nécessite le mot de passe actuel.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupprimerCompteRequest"
+            example:
+              motDePasseActuel: MotDePasse123
+      responses:
+        "204":
+          description: Compte supprimé
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/objectifs:
+    get:
+      tags: [Objectifs]
+      summary: Lister ses objectifs
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Liste des objectifs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Objectif"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Objectifs]
+      summary: Créer un objectif
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnregistrerObjectifRequest"
+            examples:
+              calories:
+                summary: Objectif calorique quotidien
+                value:
+                  type: calories_quotidiennes
+                  valeurCible: 2200
+                  unite: kcal_jour
+              activite:
+                summary: Objectif de durée d’activité hebdomadaire
+                value:
+                  type: activite_physique
+                  valeurCible: 150
+                  unite: minutes_semaine
+      responses:
+        "200":
+          description: Objectif créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Objectif"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/objectifs/{objectifID}:
+    parameters:
+      - name: objectifID
+        in: path
+        required: true
+        description: UUID de l’objectif
+        schema:
+          type: string
+          format: uuid
+
+    patch:
+      tags: [Objectifs]
+      summary: Modifier un objectif
+      description: Le corps contient les valeurs complètes de l’objectif modifié.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnregistrerObjectifRequest"
+      responses:
+        "200":
+          description: Objectif modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Objectif"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    delete:
+      tags: [Objectifs]
+      summary: Supprimer un objectif
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Objectif supprimé
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/aliments:
+    get:
+      tags: [Aliments]
+      summary: Rechercher des aliments
+      description: Les résultats sont triés par nom et limités à 50.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: recherche
+          in: query
+          required: false
+          description: Texte recherché dans le nom de l’aliment
+          schema:
+            type: string
+          example: pomme
+      responses:
+        "200":
+          description: Liste des aliments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Aliment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/repas:
+    get:
+      tags: [Repas]
+      summary: Lister les repas d’une journée
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Journée à consulter
+          schema:
+            type: string
+            format: date
+          example: "2026-12-03"
+      responses:
+        "200":
+          description: Repas de la journée, avec leurs lignes et leurs totaux nutritionnels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Repas"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Repas]
+      summary: Créer un repas
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreerRepasRequest"
+            example:
+              type: dejeuner
+              dateHeure: "2026-12-03T12:30:00Z"
+              lignes:
+                - alimentId: "5d850dd0-74de-4e51-95ec-fbe47996bc88"
+                  quantiteGrammes: 150
+      responses:
+        "200":
+          description: Repas créé avec ses informations nutritionnelles calculées
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Repas"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/repas/{repasID}:
+    parameters:
+      - name: repasID
+        in: path
+        required: true
+        description: UUID du repas
+        schema:
+          type: string
+          format: uuid
+
+    patch:
+      tags: [Repas]
+      summary: Modifier un repas
+      description: |
+        Le corps reprend la structure de création. Les lignes existantes sont
+        remplacées par celles envoyées.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreerRepasRequest"
+      responses:
+        "200":
+          description: Repas modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Repas"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    delete:
+      tags: [Repas]
+      summary: Supprimer un repas et ses lignes
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Repas supprimé
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/activites:
+    get:
+      tags: [Activités]
+      summary: Lister les activités d’une journée
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Journée à consulter
+          schema:
+            type: string
+            format: date
+          example: "2026-12-03"
+      responses:
+        "200":
+          description: Activités triées par date et heure
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Activite"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Activités]
+      summary: Enregistrer une activité
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActiviteRequest"
+            example:
+              type: cardio
+              dateHeure: "2026-12-03T14:30:00Z"
+              dureeMinutes: 45
+              caloriesBrulees: 320
+      responses:
+        "200":
+          description: Activité enregistrée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activite"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/activites/{activiteID}:
+    parameters:
+      - name: activiteID
+        in: path
+        required: true
+        description: UUID de l’activité
+        schema:
+          type: string
+          format: uuid
+
+    patch:
+      tags: [Activités]
+      summary: Modifier une activité
+      description: Le corps contient les valeurs complètes de l’activité modifiée.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActiviteRequest"
+      responses:
+        "200":
+          description: Activité modifiée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activite"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    delete:
+      tags: [Activités]
+      summary: Supprimer une activité
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Activité supprimée
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/tableau-de-bord:
+    get:
+      tags: [Tableau de bord]
+      summary: Obtenir les résumés journaliers et l’avancement des objectifs
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Journée à résumer
+          schema:
+            type: string
+            format: date
+          example: "2026-12-03"
+      responses:
+        "200":
+          description: Totaux nutritionnels, résumé d’activité et objectifs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableauDeBord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton JWT obtenu à l’inscription ou à la connexion. Il expire après 24 heures.
+
+  responses:
+    BadRequest:
+      description: Requête invalide ou données non valides
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+          example:
+            error: true
+            reason: Le paramètre date doit respecter le format YYYY-MM-DD.
+
+    Unauthorized:
+      description: Jeton absent/invalide ou identifiants incorrects
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+          example:
+            error: true
+            reason: Email ou mot de passe invalide.
+
+    NotFound:
+      description: Ressource introuvable ou n’appartenant pas à l’utilisateur
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+          example:
+            error: true
+            reason: Repas introuvable.
+
+    Conflict:
+      description: Conflit avec une donnée existante
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+          example:
+            error: true
+            reason: Cette adresse email est déjà utilisée.
+
+    ServerError:
+      description: Erreur interne du serveur
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erreur"
+          example:
+            error: true
+            reason: Le repas enregistré est introuvable.
+
+  schemas:
+    Erreur:
+      type: object
+      properties:
+        error:
+          type: boolean
+          example: true
+        reason:
+          type: string
+          example: Requête invalide.
+
+    TypeRepas:
+      type: string
+      enum: [petit_dejeuner, dejeuner, diner, collation]
+
+    TypeActivite:
+      type: string
+      enum: [cardio, musculation, yoga, marche]
+
+    TypeObjectif:
+      type: string
+      enum: [calories_quotidiennes, activite_physique]
+
+    UniteObjectif:
+      type: string
+      enum: [kcal_jour, minutes_semaine, seances_semaine, kcal_semaine]
+
+    InscriptionRequest:
+      type: object
+      required: [nom, prenom, email, motDePasse]
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+        motDePasse:
+          type: string
+          format: password
+          minLength: 8
+
+    ConnexionRequest:
+      type: object
+      required: [email, motDePasse]
+      properties:
+        email:
+          type: string
+          format: email
+        motDePasse:
+          type: string
+          format: password
+
+    UtilisateurPublic:
+      type: object
+      required: [id, nom, prenom, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+
+    AuthResponse:
+      type: object
+      required: [token, utilisateur]
+      properties:
+        token:
+          type: string
+          description: JWT à envoyer dans Authorization Bearer <token>
+        utilisateur:
+          $ref: "#/components/schemas/UtilisateurPublic"
+
+    Profil:
+      type: object
+      required: [id, nom, prenom, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+        tailleCm:
+          type: number
+          nullable: true
+        poidsKg:
+          type: number
+          nullable: true
+
+    ModifierProfilRequest:
+      type: object
+      properties:
+        nom:
+          type: string
+        prenom:
+          type: string
+        email:
+          type: string
+          format: email
+        tailleCm:
+          type: number
+          exclusiveMinimum: 0
+        poidsKg:
+          type: number
+          exclusiveMinimum: 0
+        motDePasseActuel:
+          type: string
+          format: password
+        nouveauMotDePasse:
+          type: string
+          format: password
+          minLength: 8
+        confirmationMotDePasse:
+          type: string
+          format: password
+
+    SupprimerCompteRequest:
+      type: object
+      required: [motDePasseActuel]
+      properties:
+        motDePasseActuel:
+          type: string
+          format: password
+
+    EnregistrerObjectifRequest:
+      type: object
+      required: [type, valeurCible, unite]
+      properties:
+        type:
+          $ref: "#/components/schemas/TypeObjectif"
+        valeurCible:
+          type: number
+          exclusiveMinimum: 0
+        unite:
+          $ref: "#/components/schemas/UniteObjectif"
+
+    Objectif:
+      type: object
+      required: [id, type, valeurCible, unite]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/TypeObjectif"
+        valeurCible:
+          type: number
+        unite:
+          $ref: "#/components/schemas/UniteObjectif"
+
+    Aliment:
+      type: object
+      required:
+        - id
+        - nom
+        - caloriesPour100g
+        - proteinesPour100g
+        - glucidesPour100g
+        - lipidesPour100g
+      properties:
+        id:
+          type: string
+          format: uuid
+        nom:
+          type: string
+        caloriesPour100g:
+          type: number
+        proteinesPour100g:
+          type: number
+        glucidesPour100g:
+          type: number
+        lipidesPour100g:
+          type: number
+
+    CreerLigneRepasRequest:
+      type: object
+      required: [alimentId, quantiteGrammes]
+      properties:
+        alimentId:
+          type: string
+          format: uuid
+        quantiteGrammes:
+          type: number
+          exclusiveMinimum: 0
+
+    CreerRepasRequest:
+      type: object
+      required: [type, dateHeure, lignes]
+      properties:
+        type:
+          $ref: "#/components/schemas/TypeRepas"
+        dateHeure:
+          type: string
+          format: date-time
+          example: "2026-12-03T12:30:00Z"
+        lignes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CreerLigneRepasRequest"
+
+    Nutrition:
+      type: object
+      required: [calories, proteines, glucides, lipides]
+      properties:
+        calories:
+          type: number
+        proteines:
+          type: number
+        glucides:
+          type: number
+        lipides:
+          type: number
+
+    LigneRepas:
+      type: object
+      required: [aliment, quantiteGrammes]
+      properties:
+        aliment:
+          $ref: "#/components/schemas/Aliment"
+        quantiteGrammes:
+          type: number
+
+    Repas:
+      type: object
+      required: [id, dateHeure, type, lignes, nutrition]
+      properties:
+        id:
+          type: string
+          format: uuid
+        dateHeure:
+          type: string
+          format: date-time
+        type:
+          $ref: "#/components/schemas/TypeRepas"
+        lignes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LigneRepas"
+        nutrition:
+          $ref: "#/components/schemas/Nutrition"
+
+    ActiviteRequest:
+      type: object
+      required: [type, dateHeure, dureeMinutes]
+      properties:
+        type:
+          $ref: "#/components/schemas/TypeActivite"
+        dateHeure:
+          type: string
+          format: date-time
+          example: "2026-12-03T14:30:00Z"
+        dureeMinutes:
+          type: integer
+          minimum: 1
+        caloriesBrulees:
+          type: number
+          nullable: true
+          minimum: 0
+
+    Activite:
+      type: object
+      required: [id, type, dateHeure, dureeMinutes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/TypeActivite"
+        dateHeure:
+          type: string
+          format: date-time
+        dureeMinutes:
+          type: integer
+        caloriesBrulees:
+          type: number
+          nullable: true
+
+    TableauDeBord:
+      type: object
+      required: [date, nutrition, activite, objectifs]
+      properties:
+        date:
+          type: string
+          format: date
+        nutrition:
+          $ref: "#/components/schemas/NutritionJournaliere"
+        activite:
+          $ref: "#/components/schemas/ResumeActivite"
+        objectifs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvancementObjectif"
+
+    NutritionJournaliere:
+      type: object
+      required: [calories, proteines, glucides, lipides]
+      properties:
+        calories:
+          type: number
+        proteines:
+          type: number
+        glucides:
+          type: number
+        lipides:
+          type: number
+
+    ResumeActivite:
+      type: object
+      required: [nombreSeances, dureeTotaleMinutes, caloriesBrulees]
+      properties:
+        nombreSeances:
+          type: integer
+        dureeTotaleMinutes:
+          type: integer
+        caloriesBrulees:
+          type: number
+
+    AvancementObjectif:
+      type: object
+      required:
+        - id
+        - type
+        - unite
+        - valeurCible
+        - valeurActuelle
+        - pourcentage
+        - atteint
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/TypeObjectif"
+        unite:
+          $ref: "#/components/schemas/UniteObjectif"
+        valeurCible:
+          type: number
+        valeurActuelle:
+          type: number
+        pourcentage:
+          type: number
+          format: double
+        atteint:
+          type: boolean
