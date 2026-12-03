@@ -15,4 +15,5 @@ func routes(_ app: Application) throws {
     try app.register(collection: ObjectifController())
     try app.register(collection: AlimentController())
     try app.register(collection: RepasController())
+    try app.register(collection: ActiviteController())
 }
