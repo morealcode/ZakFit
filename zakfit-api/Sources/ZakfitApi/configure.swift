@@ -7,6 +7,20 @@ import Vapor
 
 /// configures your application
 func configure(_ app: Application) async throws {
+
+    // CORS configuration
+    let corsConfiguration = CORSMiddleware.Configuration(
+        allowedOrigin: .none,
+        allowedMethods: [.GET, .POST, .PATCH, .DELETE, .OPTIONS],
+        allowedHeaders: [.accept, .authorization, .contentType, .origin],
+        allowCredentials: false
+    )
+
+    app.middleware.use(
+        CORSMiddleware(configuration: corsConfiguration),
+        at: .beginning
+    )
+
     // serve files from /Public folder
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory))
 
@@ -61,6 +75,7 @@ func configure(_ app: Application) async throws {
     app.asyncCommands.use(ClearAlimentsCommand(), as: "clear-aliments")
     app.asyncCommands.use(SeedDemoDataCommand(), as: "seed-demo-data")
     app.asyncCommands.use(ClearDemoDataCommand(), as: "clear-demo-data")
+
     // register routes
     try routes(app)
 }
