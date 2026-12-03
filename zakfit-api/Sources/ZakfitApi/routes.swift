@@ -16,4 +16,5 @@ func routes(_ app: Application) throws {
     try app.register(collection: AlimentController())
     try app.register(collection: RepasController())
     try app.register(collection: ActiviteController())
+    try app.register(collection: TableauDeBordController())
 }
