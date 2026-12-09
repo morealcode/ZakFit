@@ -62,6 +62,15 @@ final class SessionStore {
             erreur = error.localizedDescription
         }
     }
+    
+    func actualiserUtilisateur(_ profil: ProfilDTO) {
+        utilisateur = UtilisateurDTO(
+            id: profil.id,
+            nom: profil.nom,
+            prenom: profil.prenom,
+            email: profil.email
+        )
+    }
 }
 
 #if DEBUG

@@ -35,9 +35,15 @@ struct APIClient: Sendable {
 
     func get<Response: Decodable & Sendable>(
         _ path: String,
-        token: String? = nil
+        token: String? = nil,
+        queryItems: [URLQueryItem] = []
     ) async throws -> Response {
-        try await send(path, method: "GET", token: token)
+        try await send(
+            path,
+            method: "GET",
+            token: token,
+            queryItems: queryItems
+        )
     }
 
     func post<Body: Encodable & Sendable, Response: Decodable & Sendable>(
@@ -53,25 +59,52 @@ struct APIClient: Sendable {
         _ path: String,
         method: String,
         body: Data? = nil,
-        token: String? = nil
+        token: String? = nil,
+        queryItems: [URLQueryItem] = []
     ) async throws -> Response {
-        var request = URLRequest(url: baseURL.appending(path: path))
+        let data = try await perform(
+            path,
+            method: method,
+            body: body,
+            token: token,
+            queryItems: queryItems
+        )
+        return try JSONDecoder().decode(Response.self, from: data)
+    }
+
+    private func perform(
+        _ path: String,
+        method: String,
+        body: Data? = nil,
+        token: String? = nil,
+        queryItems: [URLQueryItem] = []
+    ) async throws -> Data {
+        guard var components = URLComponents(
+            url: baseURL.appending(path: path),
+            resolvingAgainstBaseURL: false
+        ) else {
+            throw APIClientError.invalidResponse
+        }
+
+        if !queryItems.isEmpty {
+            components.queryItems = queryItems
+        }
+
+        guard let url = components.url else {
+            throw APIClientError.invalidResponse
+        }
+
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         if let body {
             request.httpBody = body
-            request.setValue(
-                "application/json",
-                forHTTPHeaderField: "Content-Type"
-            )
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
 
         if let token {
-            request.setValue(
-                "Bearer \(token)",
-                forHTTPHeaderField: "Authorization"
-            )
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -81,13 +114,43 @@ struct APIClient: Sendable {
         }
 
         guard (200..<300).contains(response.statusCode) else {
-            let error = try? JSONDecoder().decode(APIErrorResponse.self, from: data)
+            let apiError = try? JSONDecoder().decode(APIErrorResponse.self, from: data)
             throw APIClientError.httpStatus(
                 response.statusCode,
-                error?.reason ?? "Une erreur est survenue."
+                apiError?.reason ?? "Une erreur est survenue."
             )
         }
 
-        return try JSONDecoder().decode(Response.self, from: data)
+        return data
+    }
+    
+    func patch<Body: Encodable & Sendable, Response: Decodable & Sendable>(
+        _ path: String,
+        body: Body,
+        token: String
+    ) async throws -> Response {
+        try await send(
+            path,
+            method: "PATCH",
+            body: JSONEncoder().encode(body),
+            token: token
+        )
+    }
+
+    func delete(_ path: String, token: String) async throws {
+        _ = try await perform(path, method: "DELETE", token: token)
+    }
+
+    func delete<Body: Encodable & Sendable>(
+        _ path: String,
+        body: Body,
+        token: String
+    ) async throws {
+        _ = try await perform(
+            path,
+            method: "DELETE",
+            body: JSONEncoder().encode(body),
+            token: token
+        )
     }
 }
