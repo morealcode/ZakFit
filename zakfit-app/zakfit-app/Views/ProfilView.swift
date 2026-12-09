@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct ProfilView: View {
+    @Environment(SessionStore.self) private var session
     @State private var viewModel = ProfilViewModel()
 
     var body: some View {
@@ -21,6 +22,10 @@ struct ProfilView: View {
             Text(viewModel.message)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            
+            Button("Se déconnecter", role: .destructive) {
+                session.deconnecter()
+            }
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)

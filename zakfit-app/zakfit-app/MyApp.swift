@@ -1,9 +1,24 @@
+//
+//  RootView.swift
+//  zakfit-app
+//
+//  Created by morealcode on 09/12/2026.
+//
+
 import SwiftUI
 
-@main struct MyApp: App {
+@main
+@MainActor
+struct ZakFitApp: App {
+    @State private var session = SessionStore()
+
     var body: some Scene {
         WindowGroup {
-            MainTabView()
+            RootView()
+                .environment(session)
+                .task {
+                    await session.restaurerSession()
+                }
         }
     }
 }
