@@ -52,6 +52,12 @@ final class ObjectifsViewModel {
     }
 
     func delete(_ objectif: ObjectifDTO) async {
+        if utiliseDonneesPreview {
+            objectifs.removeAll { $0.id == objectif.id }
+            progression.removeValue(forKey: objectif.id)
+            return
+        }
+        
         do {
             try await service.delete(id: objectif.id)
             await load()
