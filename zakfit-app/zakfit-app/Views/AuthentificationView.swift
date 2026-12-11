@@ -33,19 +33,10 @@ struct AuthentificationView: View {
 
     private var marque: some View {
         VStack(spacing: 12) {
-            Text("ZF")
-                .font(.title2.bold())
-                .foregroundStyle(.white)
-                .frame(width: 84, height: 84)
-                .background(
-                    ZakFitColors.accent,
-                    in: RoundedRectangle(cornerRadius: 26)
-                )
-                .shadow(color: ZakFitColors.accent.opacity(0.2), radius: 14, y: 8)
-
-            Text("ZakFit")
-                .font(.system(size: 36, weight: .bold))
-                .foregroundStyle(Color.primary)
+            Image("ZakFitLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 120, height: 120)
 
             Text("Votre suivi santé au quotidien")
                 .font(.body)
