@@ -2,6 +2,12 @@ import Fluent
 import Foundation
 import JWT
 import Vapor
+import SQLKit
+
+import Fluent
+import Foundation
+import SQLKit
+import Vapor
 
 struct TableauDeBordController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
@@ -29,50 +35,61 @@ struct TableauDeBordController: RouteCollection {
             )
         }
 
-        // Repas de la journée, avec leurs lignes et les aliments associés.
-        let repas = try await Repas.query(on: req.db)
-            .filter(\.$utilisateur.$id == token.userId)
-            .filter(\.$dateHeure >= jour)
-            .filter(\.$dateHeure < lendemain)
-            .with(\.$lignes) { lignes in
-                lignes.with(\.$aliment)
-            }
-            .all()
-
-        var calories = Decimal.zero
-        var proteines = Decimal.zero
-        var glucides = Decimal.zero
-        var lipides = Decimal.zero
-
-        for repasDuJour in repas {
-            for ligne in repasDuJour.lignes {
-                let proportion = ligne.quantiteGrammes / Decimal(100)
-                calories += ligne.aliment.caloriesPour100g * proportion
-                proteines += ligne.aliment.proteinesPour100g * proportion
-                glucides += ligne.aliment.glucidesPour100g * proportion
-                lipides += ligne.aliment.lipidesPour100g * proportion
-            }
+        guard let sql = req.db as? any SQLDatabase else {
+            throw Abort(
+                .internalServerError,
+                reason: "La base de données ne prend pas en charge SQL."
+            )
         }
 
-        // Activités de la semaine : utilisées pour le résumé du jour
-        // et pour calculer les objectifs hebdomadaires.
-        let activitesSemaine = try await Activite.query(on: req.db)
-            .filter(\.$utilisateur.$id == token.userId)
-            .filter(\.$dateHeure >= semaine.start)
-            .filter(\.$dateHeure < semaine.end)
-            .all()
+        let nutritionRows = try await sql.raw("""
+            SELECT
+                COALESCE(SUM(a.calories_pour_100g * lr.quantite_grammes / 100), 0) AS calories,
+                COALESCE(SUM(a.proteines_pour_100g * lr.quantite_grammes / 100), 0) AS proteines,
+                COALESCE(SUM(a.glucides_pour_100g * lr.quantite_grammes / 100), 0) AS glucides,
+                COALESCE(SUM(a.lipides_pour_100g * lr.quantite_grammes / 100), 0) AS lipides
+            FROM repas r
+            INNER JOIN ligne_repas lr ON lr.repas_id = r.id
+            INNER JOIN aliment a ON a.id = lr.aliment_id
+            WHERE r.utilisateur_id = \(bind: token.userId)
+              AND r.date_heure >= \(bind: jour)
+              AND r.date_heure < \(bind: lendemain)
+            """)
+            .all(decoding: NutritionSQLRow.self)
 
-        let activitesJour = activitesSemaine.filter {
-            $0.dateHeure >= jour && $0.dateHeure < lendemain
-        }
+        let nutrition = nutritionRows.first ?? .zero
 
-        let dureeJour = activitesJour.reduce(0) {
-            $0 + $1.dureeMinutes
-        }
+        let activiteRows = try await sql.raw("""
+            SELECT
+                COUNT(CASE
+                    WHEN date_heure >= \(bind: jour)
+                     AND date_heure < \(bind: lendemain)
+                    THEN 1
+                END) AS nombre_seances_jour,
 
-        let caloriesBruleesJour = activitesJour.reduce(Decimal.zero) {
-            $0 + ($1.caloriesBrulees ?? Decimal.zero)
-        }
+                COALESCE(SUM(CASE
+                    WHEN date_heure >= \(bind: jour)
+                     AND date_heure < \(bind: lendemain)
+                    THEN duree_minutes ELSE 0
+                END), 0) AS duree_jour,
+
+                COALESCE(SUM(CASE
+                    WHEN date_heure >= \(bind: jour)
+                     AND date_heure < \(bind: lendemain)
+                    THEN calories_brulees ELSE 0
+                END), 0) AS calories_brulees_jour,
+
+                COUNT(*) AS nombre_seances_semaine,
+                COALESCE(SUM(duree_minutes), 0) AS duree_semaine,
+                COALESCE(SUM(calories_brulees), 0) AS calories_brulees_semaine
+            FROM activite
+            WHERE utilisateur_id = \(bind: token.userId)
+              AND date_heure >= \(bind: semaine.start)
+              AND date_heure < \(bind: semaine.end)
+            """)
+            .all(decoding: ActiviteSQLRow.self)
+
+        let activite = activiteRows.first ?? .zero
 
         let objectifs = try await Objectif.query(on: req.db)
             .filter(\.$utilisateur.$id == token.userId)
@@ -83,30 +100,26 @@ struct TableauDeBordController: RouteCollection {
 
             switch objectif.unite {
             case .kcalJour:
-                valeurActuelle = calories
+                valeurActuelle = nutrition.calories
 
             case .minutesSemaine:
-                valeurActuelle = activitesSemaine.reduce(Decimal.zero) {
-                    $0 + Decimal($1.dureeMinutes)
-                }
+                valeurActuelle = Decimal(activite.dureeSemaine)
 
             case .seancesSemaine:
-                valeurActuelle = Decimal(activitesSemaine.count)
+                valeurActuelle = Decimal(activite.nombreSeancesSemaine)
 
             case .kcalSemaine:
-                valeurActuelle = activitesSemaine.reduce(Decimal.zero) {
-                    $0 + ($1.caloriesBrulees ?? Decimal.zero)
-                }
+                valeurActuelle = activite.caloriesBruleesSemaine
             }
 
             let pourcentage: Double
-            if objectif.valeurCible > Decimal.zero {
+            if objectif.valeurCible > .zero {
                 pourcentage = min(
                     100,
                     max(
                         0,
                         NSDecimalNumber(
-                            decimal: valeurActuelle / objectif.valeurCible * Decimal(100)
+                            decimal: valeurActuelle / objectif.valeurCible * 100
                         ).doubleValue
                     )
                 )
@@ -121,7 +134,7 @@ struct TableauDeBordController: RouteCollection {
                 valeurCible: objectif.valeurCible,
                 valeurActuelle: valeurActuelle,
                 pourcentage: pourcentage,
-                atteint: objectif.valeurCible > Decimal.zero
+                atteint: objectif.valeurCible > .zero
                     && valeurActuelle >= objectif.valeurCible
             )
         }
@@ -129,15 +142,15 @@ struct TableauDeBordController: RouteCollection {
         return TableauDeBordResponseDTO(
             date: dateString,
             nutrition: NutritionJournaliereDTO(
-                calories: calories,
-                proteines: proteines,
-                glucides: glucides,
-                lipides: lipides
+                calories: nutrition.calories,
+                proteines: nutrition.proteines,
+                glucides: nutrition.glucides,
+                lipides: nutrition.lipides
             ),
             activite: ResumeActiviteDTO(
-                nombreSeances: activitesJour.count,
-                dureeTotaleMinutes: dureeJour,
-                caloriesBrulees: caloriesBruleesJour
+                nombreSeances: activite.nombreSeancesJour,
+                dureeTotaleMinutes: activite.dureeJour,
+                caloriesBrulees: activite.caloriesBruleesJour
             ),
             objectifs: avancements
         )
@@ -151,4 +164,45 @@ struct TableauDeBordController: RouteCollection {
         formatter.isLenient = false
         return formatter.date(from: value)
     }
+}
+
+private struct NutritionSQLRow: Decodable, Sendable {
+    let calories: Decimal
+    let proteines: Decimal
+    let glucides: Decimal
+    let lipides: Decimal
+
+    static let zero = NutritionSQLRow(
+        calories: 0,
+        proteines: 0,
+        glucides: 0,
+        lipides: 0
+    )
+}
+
+private struct ActiviteSQLRow: Decodable, Sendable {
+    let nombreSeancesJour: Int
+    let dureeJour: Int
+    let caloriesBruleesJour: Decimal
+    let nombreSeancesSemaine: Int
+    let dureeSemaine: Int
+    let caloriesBruleesSemaine: Decimal
+
+    enum CodingKeys: String, CodingKey {
+        case nombreSeancesJour = "nombre_seances_jour"
+        case dureeJour = "duree_jour"
+        case caloriesBruleesJour = "calories_brulees_jour"
+        case nombreSeancesSemaine = "nombre_seances_semaine"
+        case dureeSemaine = "duree_semaine"
+        case caloriesBruleesSemaine = "calories_brulees_semaine"
+    }
+
+    static let zero = ActiviteSQLRow(
+        nombreSeancesJour: 0,
+        dureeJour: 0,
+        caloriesBruleesJour: 0,
+        nombreSeancesSemaine: 0,
+        dureeSemaine: 0,
+        caloriesBruleesSemaine: 0
+    )
 }
