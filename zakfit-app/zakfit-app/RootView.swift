@@ -9,6 +9,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(SessionStore.self) private var session
+    @AppStorage("onboardingTermine") private var onboardingTermine = false
 
     var body: some View {
         Group {
@@ -16,6 +17,10 @@ struct RootView: View {
                 ProgressView("Restauration de la session…")
             } else if session.estConnecte {
                 MainTabView()
+            } else if !onboardingTermine {
+                OnboardingView {
+                    onboardingTermine = true
+                }
             } else {
                 AuthentificationView()
             }
